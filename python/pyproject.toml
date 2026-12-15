@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "x402verify"
+version = "0.2.0"
+description = "Check an x402 payment requirement against independent observers before your agent pays."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "x402 Verify" }]
+keywords = ["x402", "payments", "agents", "402"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://verify.micropay.kr"
+Source = "https://github.com/evevrythingjustice-crypto/x402verify"
+Issues = "https://github.com/evevrythingjustice-crypto/x402verify/issues"
+
+[tool.setuptools]
+py-modules = ["x402verify"]

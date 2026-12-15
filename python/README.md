@@ -1,0 +1,116 @@
+# x402verify
+
+Ask [x402 Verify](https://verify.micropay.kr) before your agent pays.
+
+An x402 seller answers `402` with a payment requirement: pay this amount to this address. If something
+between the seller and your agent rewrites that answer, the agent pays a stranger. x402 Verify keeps what
+four independent observers on four clouds were asked to pay by the same endpoint. This module sends the
+requirement your agent received and tells you whether it is the one the observers see.
+
+## Install
+
+No dependencies, Python 3.8 or newer.
+
+```
+pip install x402verify
+```
+
+It is a single file, so you can also copy it into your project:
+
+```
+curl -O https://verify.micropay.kr/client/x402verify.py
+```
+
+## Use
+
+```python
+from x402verify import check_before_paying, DoNotPay
+
+response = client.post(url, json=body)       # the seller answers 402
+if response.status_code == 402:
+    check_before_paying(response)            # raises DoNotPay when the address is not the one on record
+    ...                                      # sign and pay as usual
+```
+
+`response` can come from httpx, requests or aiohttp. In async code use `await acheck_before_paying(response)`.
+
+To decide for yourself, catch the exception or call `check`, which never raises `DoNotPay`:
+
+```python
+try:
+    answer = check_before_paying(response)
+except DoNotPay as stop:
+    log.warning("not paying %s: %s", url, stop.answer.reason)
+    raise
+```
+
+## Pay only what was checked
+
+Call `confirm_payment` right before your agent sends the payment. It raises `DoNotPay` unless the payment
+pays one of the options that were checked: same address, amount, asset and network, and a signed transfer
+that goes to that address. This covers a payer that fetches a fresh 402 after the check, or picks an option
+that was never checked.
+
+```python
+answer = check_before_paying(response)
+payment = build_payment(...)          # your x402 client picks a requirement and signs it
+confirm_payment(answer, payment)      # raises DoNotPay unless it pays what was checked
+```
+
+`payment` can be the signed x402 payment (dict or the `PAYMENT-SIGNATURE` / `X-PAYMENT` header value),
+or the requirement you are about to sign.
+
+## What happens for each answer
+
+| The service says | Meaning | This module |
+| --- | --- | --- |
+| `match` | Same requirement as the observers' record | pays |
+| `differs` | Only your agent was shown this requirement, or its address is not in the seller's signed DNS declaration | raises `DoNotPay` |
+| `changed`, address changed | The seller's address changed for everyone within the last hour | raises `DoNotPay` |
+| `changed`, price or terms only | The seller changed its price for everyone; same address | pays (`allow_changed_price=False` to stop) |
+| `unverifiable`, `no_reference`, `unknown_target` | The service has no record to compare with | pays, `answer.verified` is `False` |
+| no answer | The service was unreachable or could not read the requirement | pays, `answer.verified` is `False` |
+
+Pass `strict=True` to raise `DoNotPay` whenever the requirement could not be verified.
+
+The service is in a test stage and makes no uptime promise. That is why an unreachable service does not
+stop a payment unless you ask for `strict=True`. Check `answer.verified` if the difference matters to you.
+
+## The answer
+
+`answer.verdict`, `answer.pay`, `answer.verified`, `answer.reason` (one sentence you can log),
+`answer.differences`, `answer.caution`, `answer.check_id` and `answer.raw` (the service's whole reply).
+
+`answer.raw["dns"]` tells you whether the seller declared its payment addresses in DNS: `status` is `declared`,
+`none`, `stale` (declared, but not confirmed in the last three hours, so not used) or `unknown`, and
+`valid_until` is when that reading stops counting.
+
+## For sellers: declare your payment address in DNS
+
+If you sell over x402, add one TXT record at `_x402-payto.<your host>` that lists the wallets you get paid
+to, signed by those wallets. Our four observers read it. From then on, agents that check with x402 Verify
+will not pay any other wallet on that network, even if your 402 answer is changed on the way or on your
+server. Because the receiving wallet signs the record, changing DNS alone cannot swap the wallet.
+
+Set it up in five short steps at <https://verify.micropay.kr/dns>. The last step lets you get a Telegram
+message when agents stop paying because your payment request no longer matches your record.
+
+## What is sent
+
+The endpoint URL, its method and the payment requirement. Nothing about your agent, your wallet or the
+request body.
+
+## Try it
+
+`example.py` calls an x402 endpoint without paying and checks what comes back.
+
+```
+python example.py https://api.example.com/paid-endpoint
+python example.py https://api.example.com/paid-endpoint --tamper    # swaps the address first; expect DoNotPay
+```
+
+## Tests
+
+```
+python -m unittest discover -s tests
+```
