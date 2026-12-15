@@ -37,13 +37,17 @@ or the request body. No dependencies.
 
 ## For sellers
 
-Declare the wallets you get paid to with one signed DNS TXT record at `_x402-payto.<your host>`. Agents that
-check with x402 Verify then refuse any other wallet on that network, even if your 402 answer is changed on the
-way or on your server. The receiving wallet signs the record, so changing DNS alone cannot swap it.
+Publish the wallets you get paid to in DNS, using the `_x402-payto` record from the
+[x402 Payout Proofs draft](https://github.com/benmcalillycreative/x402-trust-board/blob/main/docs/payout-proof-spec.md): one TXT record per wallet, for example
+`v=x402payto1; a=0x…; d=2026-12-15; s=0x…`. Our four observers read it, and three must agree. Agents that check
+with x402 Verify then refuse a different wallet on that chain, which protects you when your server or its 402
+answer is tampered with.
+
+A DNS record can't protect you if someone takes over your DNS itself. To catch that, a wallet newly added to the
+record is held for 72 hours before it counts, and you can get a Telegram message whenever the record changes.
 
 - Set it up in five steps: <https://verify.micropay.kr/dns>
-- Get a Telegram message when agents stop paying because your payment request no longer matches your record
-- Record format: [`spec/x402-payto.md`](spec/x402-payto.md)
+- Record format: [x402 Payout Proofs draft](https://github.com/benmcalillycreative/x402-trust-board/blob/main/docs/payout-proof-spec.md) (see also [`spec/x402-payto.md`](spec/x402-payto.md))
 
 ## How the check works
 
@@ -51,7 +55,7 @@ way or on your server. The receiving wallet signs the record, so changing DNS al
 2. Three of four must agree before a requirement becomes the record.
 3. Agreed records are batched into Merkle roots and anchored hourly on Base Sepolia.
 4. When your agent asks, the service compares the requirement it got with the record and the seller's DNS
-   declaration, and answers `match`, `differs`, `changed` or one of the "no record" answers.
+   payout record, and answers `match`, `differs`, `changed` or one of the "no record" answers.
 
 API: `POST https://verify.micropay.kr/v1/x402/check`. See the [service page](https://verify.micropay.kr) for
 details and limits.

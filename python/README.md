@@ -65,7 +65,7 @@ or the requirement you are about to sign.
 | The service says | Meaning | This module |
 | --- | --- | --- |
 | `match` | Same requirement as the observers' record | pays |
-| `differs` | Only your agent was shown this requirement, or its address is not in the seller's signed DNS declaration | raises `DoNotPay` |
+| `differs` | Only your agent was shown this requirement, or its address is not in the seller's DNS payout record (or was added less than 72 hours ago) | raises `DoNotPay` |
 | `changed`, address changed | The seller's address changed for everyone within the last hour | raises `DoNotPay` |
 | `changed`, price or terms only | The seller changed its price for everyone; same address | pays (`allow_changed_price=False` to stop) |
 | `unverifiable`, `no_reference`, `unknown_target` | The service has no record to compare with | pays, `answer.verified` is `False` |
@@ -81,19 +81,19 @@ stop a payment unless you ask for `strict=True`. Check `answer.verified` if the 
 `answer.verdict`, `answer.pay`, `answer.verified`, `answer.reason` (one sentence you can log),
 `answer.differences`, `answer.caution`, `answer.check_id` and `answer.raw` (the service's whole reply).
 
-`answer.raw["dns"]` tells you whether the seller declared its payment addresses in DNS: `status` is `declared`,
-`none`, `stale` (declared, but not confirmed in the last three hours, so not used) or `unknown`, and
-`valid_until` is when that reading stops counting.
+`answer.raw["dns"]` reports the seller's DNS payout record: `status` is `match`, `mismatch`, `held` (a wallet
+added to the record less than 72 hours ago), `not_declared`, `stale` (not confirmed in the last three hours, so not
+used) or `unknown`, and `valid_until` is when that reading stops counting.
 
-## For sellers: declare your payment address in DNS
+## For sellers: publish your payout address in DNS
 
-If you sell over x402, add one TXT record at `_x402-payto.<your host>` that lists the wallets you get paid
-to, signed by those wallets. Our four observers read it. From then on, agents that check with x402 Verify
-will not pay any other wallet on that network, even if your 402 answer is changed on the way or on your
-server. Because the receiving wallet signs the record, changing DNS alone cannot swap the wallet.
+x402 Verify reads the `_x402-payto` DNS record from the [x402 Payout Proofs draft](https://github.com/benmcalillycreative/x402-trust-board/blob/main/docs/payout-proof-spec.md): one TXT record per
+wallet, for example `v=x402payto1; a=0x…; d=2026-12-15; s=0x…`. Our four observers read it, and three must agree.
+Agents that check with x402 Verify then refuse a different wallet on that chain, which protects you when your
+server or its 402 answer is tampered with. It cannot protect you if someone takes over your DNS, so a newly added
+wallet is held for 72 hours, and you can get a Telegram message when the record changes.
 
-Set it up in five short steps at <https://verify.micropay.kr/dns>. The last step lets you get a Telegram
-message when agents stop paying because your payment request no longer matches your record.
+Set it up in five short steps at <https://verify.micropay.kr/dns>.
 
 ## What is sent
 

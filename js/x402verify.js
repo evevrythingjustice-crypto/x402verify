@@ -46,7 +46,7 @@
  * No dependencies. Node 18+, Deno and Bun. Works with fetch and axios responses.
  */
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 export const DEFAULT_SERVICE = "https://verify.micropay.kr";
 export const DEFAULT_TIMEOUT_MS = 20000; // A second look by the observers can take up to about 10 seconds.
 
@@ -276,7 +276,11 @@ function decide(raw, allowChangedPrice, strict) {
   if (verdict === "differs") {
     if (differences.includes("dns_payto")) {
       return answer(verdict, false, false,
-        "This payment address is not in the seller's signed DNS declaration.", extra);
+        "This payment address is not in the seller's DNS payout record.", extra);
+    }
+    if (differences.includes("dns_payto_held")) {
+      return answer(verdict, false, false,
+        "This payment address was added to the seller's DNS payout record less than 72 hours ago.", extra);
     }
     const reason =
       recheck.status === "inconclusive" || recheck.status === "skipped"

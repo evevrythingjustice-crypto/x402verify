@@ -88,7 +88,7 @@ test("payment address missing from the seller's DNS record stops", async () => {
   reply.body = { verdict: "differs", differences: ["dns_payto"], dns: { status: "mismatch" } };
   await assert.rejects(checkBeforePaying(response402(), { url: URL_A, service }), (stop) => {
     assert.ok(stop instanceof DoNotPay);
-    assert.match(stop.message, /signed DNS declaration/);
+    assert.match(stop.message, /DNS payout record/);
     return true;
   });
 });

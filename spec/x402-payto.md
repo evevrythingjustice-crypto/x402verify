@@ -1,82 +1,38 @@
-# `_x402-payto`: declare your x402 payment address in DNS
+# `_x402-payto` DNS record
 
-Version 1. Status: draft, in use by [x402 Verify](https://verify.micropay.kr).
+x402 Verify implements the **x402 Payout Proofs** draft (`x402payto1`) as written, rather than a format of its own:
 
-An x402 seller answers `402` with a payment requirement that names a `payTo` address. If that answer is changed
-on the way, or on the seller's own server, the agent pays a stranger. This record lets the seller say, in a
-place that is managed separately from the server, which wallets it gets paid to.
+<https://github.com/benmcalillycreative/x402-trust-board/blob/main/docs/payout-proof-spec.md>
 
-## The record
+An earlier version of this file described a different record under the same name. It was replaced to avoid two
+formats for one record (see [x402-foundation/x402#4740](https://github.com/x402-foundation/x402/issues/4740)).
 
-One TXT record per wallet and network, at the exact host that serves the x402 endpoint.
+## What x402 Verify adds as a verifier
 
-```
-Name:   _x402-payto.<host>                       e.g. _x402-payto.api.example.com
-Type:   TXT
-Value:  v=x402payto1; net=<network>; payto=<address>[; asset=<token>]; sig=<signature>
-```
+- **Independent reads.** Four observers on four clouds read `_x402-payto.<name>` over DNS-over-HTTPS, each starting
+  with a different resolver, and sign what they read. A reading counts when three of the four agree. Anyone can
+  check the signatures at `GET https://verify.micropay.kr/v1/dns/<host>`.
+- **Names.** The resource's host and each parent up to the registrable domain, using the full Public Suffix List.
+- **History and hold (draft section 7).** An address newly listed under a name is held for 72 hours. A name's first
+  proof counts at once if the host was already quoting that address in the last 30 days, or has no history.
+  Sellers can get a Telegram message whenever their record changes.
+- **Freshness.** Every answer carries `valid_until` (latest observer-signed read + 3 hours). A record not confirmed
+  in that window is reported as `stale` and not used.
 
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `v` | yes | Always `x402payto1`. TXT values that don't start with it are ignored. |
-| `net` | yes | CAIP-2 network, e.g. `eip155:8453` (Base). x402 v1 names such as `base` are accepted. |
-| `payto` | yes | The receiving address. For `eip155` networks, `0x` and 40 hex digits. |
-| `asset` | no | Token address. Without it, the wallet is declared for every token on that network. |
-| `sig` | yes | Signature by the `payto` wallet over the text below (EIP-191 `personal_sign`, `0x` and 130 hex digits). |
+## In a check
 
-## What is signed
-
-Five lines joined with `\n`, no trailing newline. `0x` addresses in lower case.
-
-```
-x402-payto:v1
-host:<host>
-net:<network>
-payto:<address, lower case>
-asset:<token address, lower case, or * when there is none>
-```
-
-Only the owner of the receiving wallet can produce the signature, so changing DNS alone cannot swap the wallet.
-Lines without a valid signature are ignored.
-
-Sign it with Foundry, for example:
-
-```
-cast wallet sign --interactive "$(printf 'x402-payto:v1\nhost:api.example.com\nnet:eip155:8453\npayto:0x...\nasset:*')"
-```
-
-## Rules
-
-- **Exact host only.** A record at `_x402-payto.api.example.com` covers `api.example.com` and nothing else,
-  not `example.com` and not other subdomains. This keeps the owner of a shared host (for example a hosting
-  platform's domain) from choosing wallets for its tenants.
-- **Several lines are allowed.** Every validly signed line is an allowed wallet.
-- **Per network.** If at least one valid line exists for the network named in a payment requirement, the
-  requirement's `payTo` for that network must be one of the declared wallets. Networks without a line are not
-  judged.
-- **Long values.** A TXT value split into 255-byte strings is joined before reading.
-
-## How x402 Verify reads it
-
-Four observers on four clouds read the record over DNS-over-HTTPS, each starting with a different resolver,
-and sign what they read. A reading counts when three of the four agree. Sellers can ask for an immediate read
-from the [registration page](https://verify.micropay.kr/dns).
-
-The answer to a check carries a `dns` block:
+`POST /v1/x402/check` returns a `dns` block with `status`:
 
 | `status` | Meaning |
 | --- | --- |
-| `declared` | A signed declaration was confirmed recently. A `payTo` not in it makes the verdict `differs`. |
-| `none` | The observers found no declaration. |
-| `stale` | A declaration exists but was not confirmed in the last three hours, so it is not used. |
-| `unknown` | No reading yet. |
+| `match` | The quoted `payTo` is in the record for its chain family |
+| `mismatch` | A record exists for that family and the quoted `payTo` isn't in it. The verdict is `differs` |
+| `held` | The quoted `payTo` was added less than 72 hours ago. The verdict is `differs` |
+| `not_declared` | No record for that family |
+| `stale` | A record exists but wasn't confirmed recently, so it isn't used |
+| `unknown` | Not read yet, or a lookup was inconclusive |
 
-`valid_until` is the latest observer-signed read time plus three hours (fifty hours for `none`). Anyone can see
-the current reading and each observer's signature at `GET https://verify.micropay.kr/v1/dns/<host>`.
+## Not yet implemented
 
-## Not yet in this version
-
-- An optional expiry field inside the record.
-- A way to declare wallets for tenants of shared hosts.
-
-Feedback is welcome in this repository's issues.
+The well-known file (`/.well-known/x402-payto.json`), forwarded lists for relays, and ERC-1271 checks for
+smart-contract wallets (reported as `unverifiable`).

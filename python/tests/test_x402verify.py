@@ -94,7 +94,7 @@ class Verdicts(Base):
         self.reply({"verdict": "differs", "differences": ["dns_payto"], "dns": {"status": "mismatch"}})
         with self.assertRaises(DoNotPay) as stop:
             check_before_paying(Response(), service=self.service)
-        self.assertIn("signed DNS declaration", str(stop.exception))
+        self.assertIn("DNS payout record", str(stop.exception))
 
     def test_differs_without_a_second_look_still_stops(self):
         for status in ("inconclusive", "skipped"):

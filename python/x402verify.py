@@ -48,7 +48,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = ["check", "check_before_paying", "acheck_before_paying", "confirm_payment", "Answer", "DoNotPay",
            "DEFAULT_SERVICE", "__version__"]
 
@@ -169,7 +169,10 @@ def _decide(raw, allow_changed_price, strict):
     if verdict == "differs":
         if "dns_payto" in differences:
             return Answer(verdict, False, False,
-                          "This payment address is not in the seller's signed DNS declaration.", **common)
+                          "This payment address is not in the seller's DNS payout record.", **common)
+        if "dns_payto_held" in differences:
+            return Answer(verdict, False, False, "This payment address was added to the seller's DNS payout "
+                          "record less than 72 hours ago.", **common)
         if recheck.get("status") in ("inconclusive", "skipped"):
             reason = ("This requirement differs from the observers' record (%s), and they could not take a "
                       "second look just now." % _named(differences))
