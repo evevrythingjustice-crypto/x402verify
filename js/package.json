@@ -1,7 +1,7 @@
 {
   "name": "x402verify-js",
-  "version": "0.2.1",
-  "description": "Check an x402 payment requirement against independent observers before your agent pays.",
+  "version": "0.3.0",
+  "description": "Check an x402 or MPP payment requirement against independent observers before your agent pays.",
   "type": "module",
   "main": "./x402verify.js",
   "types": "./x402verify.d.ts",
@@ -25,6 +25,7 @@
   },
   "keywords": [
     "x402",
+    "mpp",
     "payments",
     "agents",
     "402"
