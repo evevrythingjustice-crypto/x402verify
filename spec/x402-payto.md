@@ -26,6 +26,12 @@ formats for one record (see [x402-foundation/x402#4740](https://github.com/x402-
   | None, or only the address being registered | Approved |
   | Other addresses too, and this address for 14+ days | Approved |
   | Other addresses too, and this address for under 14 days | Every other `0x` address in the history must sign |
+- **How an address was approved.** Each approved address carries `approved_by` and `approved_at`, so a
+  reader can weigh a rotation by its evidence, strongest first: `old_wallet_signature` (a previously approved
+  wallet signed for it), `history_wallets_signature` (first registration, every other wallet in the history
+  signed), `payment_history` (first registration, 14+ days of history), `linked_account` (the Telegram account
+  linked at registration), `first_registration` (no history, after linking Telegram), `operator`,
+  `before_approvals`.
 - **Well-known file (draft section 3.2), for sellers on shared hosting.** For a host on a shared-hosting suffix
   (the private section of the Public Suffix List, such as `vercel.app`), the observers also read
   `https://<host>/.well-known/x402-payto.json` without following redirects (64 KB, 20 entries), turn each `payTo`
